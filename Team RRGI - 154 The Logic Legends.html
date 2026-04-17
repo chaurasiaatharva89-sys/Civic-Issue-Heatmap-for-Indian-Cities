@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚨 Lucknow Civic Helpline - Final</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial;background:linear-gradient(135deg,#667eea,#764ba2);height:100vh;overflow:hidden}
+
+/* SPLASH */
+#splash{
+ position:fixed;top:0;left:0;width:100%;height:100%;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ background:linear-gradient(135deg,#667eea,#764ba2);
+ color:white;z-index:2000;
+ animation:fadeOut 1s forwards;animation-delay:5s;
+}
+
+.logo{font-size:40px;font-weight:bold;animation:zoomIn 1.5s ease}
+.tagline{margin-top:10px;font-size:18px}
+.team-name{
+ margin-top:20px;
+ font-size:22px;
+ font-weight:bold;
+ background:linear-gradient(45deg,#2ecc71,#3498db);
+ -webkit-background-clip:text;
+ -webkit-text-fill-color:transparent;
+}
+
+.loader{margin-top:25px;width:50px;height:50px;border:5px solid rgba(255,255,255,0.3);border-top:5px solid white;border-radius:50%;animation:spin 1s linear infinite}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes zoomIn{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes fadeOut{to{opacity:0;visibility:hidden}}
+
+.header{background:#e74c3c;color:white;padding:15px;text-align:center;position:fixed;top:0;width:100%;z-index:1000}
+
+.main-container{display:flex;height:calc(100vh - 120px);margin-top:100px}
+.form-panel{width:35%;background:white;padding:20px;overflow:auto}
+.map-panel{width:65%;position:relative}
+#map{height:100%}
+
+/* TEAM NAME SIDE (MAP KE UPAR) */
+.side-team{
+ position:absolute;
+ top:20px;
+ left:20px;
+ background:rgba(0,0,0,0.7);
+ color:white;
+ padding:10px 15px;
+ border-radius:10px;
+ font-weight:bold;
+ z-index:1000;
+ animation:slideIn 1s ease;
+}
+
+@keyframes slideIn{
+ from{transform:translateX(-100px);opacity:0}
+ to{transform:translateX(0);opacity:1}
+}
+
+.stats{background:#3498db;color:white;padding:10px;border-radius:8px;text-align:center;margin-bottom:10px}
+
+input,select,textarea{width:100%;padding:10px;margin:10px 0;border:2px solid #ddd;border-radius:6px}
+button{padding:12px;width:100%;border:none;border-radius:6px;color:white;font-weight:bold}
+.submit{background:#27ae60}
+.loc-btn{background:#2980b9;margin-bottom:10px}
+.clear-btn{background:#e74c3c;margin-top:10px}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+ <div class="logo">🚨 Civic Helpline</div>
+ <div class="tagline">Smart City • Smart People</div>
+ <div class="team-name">Made by The Logic Legends 🚀</div>
+ <div class="loader"></div>
+</div>
+
+<div class="header">📞 EMERGENCY HELPLINE</div>
+
+<div class="main-container">
+
+<div class="form-panel">
+<h2>🚨 Report Issue</h2>
+<div class="stats">Total Issues: <span id="count">0</span></div>
+
+<input type="text" id="issueLocation" placeholder="Enter location">
+<button class="loc-btn" onclick="getLocation()">📍 Use My Current Location</button>
+
+<select id="issueCategory">
+<option>Pothole</option>
+<option>Garbage</option>
+<option>Streetlight</option>
+<option>Water Leakage</option>
+<option>Broken Drain</option>
+</select>
+
+<textarea id="issueDesc" placeholder="Description"></textarea>
+<input type="file" id="issuePhoto" accept="image/*">
+
+<button class="submit" onclick="submitIssue()">Submit Issue</button>
+<button class="clear-btn" onclick="clearMarkers()">🗑️ Clear Map</button>
+</div>
+
+<div class="map-panel">
+<div id="map"></div>
+
+<!-- SIDE TEAM NAME -->
+<div class="side-team">🚀 The Logic Legends</div>
+
+</div>
+
+</div>
+
+<script>
+let map;
+let markers=[];
+let issues=JSON.parse(localStorage.getItem('issues'))||[];
+
+function initMap(){
+ map=L.map('map').setView([26.8467,80.9462],13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+ loadMarkers();
+ updateCount();
+}
+
+function getLocation(){
+ navigator.geolocation.getCurrentPosition(pos=>{
+ let lat=pos.coords.latitude;
+ let lng=pos.coords.longitude;
+ document.getElementById('issueLocation').value=`Lat:${lat.toFixed(5)}, Lng:${lng.toFixed(5)}`;
+ map.setView([lat,lng],16);
+ });
+}
+
+function submitIssue(){
+ let loc=document.getElementById('issueLocation').value;
+ if(!loc){alert("Enter location");return}
+
+ let cat=document.getElementById('issueCategory').value;
+ let desc=document.getElementById('issueDesc').value;
+ let file=document.getElementById('issuePhoto').files[0];
+
+ let latlng=map.getCenter();
+
+ let issue={id:Date.now(),loc,cat,desc,lat:latlng.lat,lng:latlng.lng,time:new Date().toLocaleString(),img:null};
+
+ let reader=new FileReader();
+ reader.onload=function(){
+ issue.img=reader.result;
+ saveIssue(issue);
+ };
+
+ if(file){reader.readAsDataURL(file)}
+ else{saveIssue(issue)}
+}
+
+function saveIssue(issue){
+ issues.unshift(issue);
+ localStorage.setItem('issues',JSON.stringify(issues));
+ addMarker(issue);
+ updateCount();
+}
+
+function addMarker(issue){
+ let marker=L.marker([issue.lat,issue.lng]).addTo(map);
+ let html=`<b>${issue.cat}</b><br>${issue.loc}<br>${issue.desc}<br>${issue.time}`;
+ if(issue.img){html+=`<br><img src="${issue.img}" width="150">`}
+ marker.bindPopup(html);
+ markers.push(marker);
+}
+
+function loadMarkers(){
+ markers.forEach(m=>map.removeLayer(m));
+ markers=[];
+ issues.forEach(addMarker);
+}
+
+function updateCount(){
+ document.getElementById('count').textContent=issues.length;
+}
+
+function clearMarkers(){
+ if(confirm("Clear all?")){
+ markers.forEach(m=>map.removeLayer(m));
+ markers=[];
+ issues=[];
+ localStorage.removeItem('issues');
+ updateCount();
+ }
+}
+
+window.onload=()=>{
+ initMap();
+ setTimeout(()=>{document.getElementById('splash').style.display='none';},5000);
+}
+</script>
+
+</body>
+</html>
